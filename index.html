@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ثعبان أونلاين - متعدد اللاعبين</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #111;
+            color: #fff;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            background-color: #1a1a1a;
+            cursor: crosshair;
+        }
+        
+        #minimap-canvas {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            border: 2px solid #3498db;
+            background-color: rgba(26, 26, 26, 0.8);
+            z-index: 15;
+        }
+
+        /* لوحة المعلومات */
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 30px;
+            font-size: 1.2em;
+            font-weight: bold;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 10px 20px;
+            border-radius: 10px;
+            z-index: 10;
+            text-align: center;
+        }
+
+        #info-panel span {
+            color: #fff;
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        /* أزرار */
+        .top-buttons {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 11;
+        }
+
+        .game-button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1em;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.2s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .game-button:hover {
+            background-color: #2980b9;
+            transform: scale(1.05);
+        }
+        
+        .game-button.shop-btn {
+            background-color: #f39c12;
+        }
+
+        .game-button.shop-btn:hover {
+            background-color: #e67e22;
+        }
+
+        /* شاشات البداية والنهاية */
+        .modal-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            flex-direction: column;
+        }
+
+        .modal-content {
+            background-color: #2c3e50;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 0 25px rgba(0, 0, 0, 0.8);
+            max-width: 90%;
+            max-height: 90%;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .modal-content h2 {
+            color: #3498db;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+        }
+
+        .modal-content p {
+            margin: 10px 0;
+            font-size: 1.2em;
+        }
+
+        #start-btn, #restart-btn {
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2em;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background-color 0.3s, transform 0.2s;
+        }
+
+        #start-btn:hover, #restart-btn:hover {
+            background-color: #27ae60;
+            transform: scale(1.05);
+        }
+
+        #game-over-screen {
+            display: none;
+        }
+        
+        #player-name-input {
+            padding: 10px;
+            font-size: 1em;
+            border-radius: 5px;
+            border: 1px solid #34495e;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        /* تصميم المتجر */
+        #shop-screen {
+            display: none;
+        }
+        #shop-screen h2 {
+            color: #f39c12;
+        }
+        .shop-item {
+            background-color: #34495e;
+            border: 1px solid #4a5f7a;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .shop-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.4);
+        }
+        .shop-item-info h3 {
+            margin: 0 0 5px 0;
+            color: #ecf0f1;
+        }
+        .shop-item-info p {
+            margin: 0;
+            color: #bdc3c7;
+            font-size: 0.9em;
+        }
+        .shop-item-price {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #f1c40f;
+        }
+        .buy-button {
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.3s;
+        }
+        .buy-button:hover:not(:disabled) {
+            background-color: #229954;
+        }
+        .buy-button:disabled {
+            background-color: #7f8c8d;
+            cursor: not-allowed;
+        }
+        .close-shop-btn {
+            background-color: #e74c3c;
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            padding: 8px 15px;
+        }
+        .close-shop-btn:hover {
+            background-color: #c0392b;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        <canvas id="minimap-canvas" width="200" height="200"></canvas>
+        
+        <div id="info-panel">
+            <span>النقاط: <span id="score">0</span></span>
+            <span>الطول: <span id="length">1</span></span>
+            <span>العملات: <span id="coins">0</span></span>
+        </div>
+
+        <div class="top-buttons">
+            <button id="shop-button" class="game-button shop-btn">متجر</button>
+        </div>
+
+        <!-- شاشة البداية -->
+        <div id="start-screen" class="modal-screen">
+            <div class="modal-content">
+                <h2>ثعبان أونلاين</h2>
+                <p>حرك الفأرة للتحكم</p>
+                <p>كل الفواكه لتكبر</p>
+                <input type="text" id="player-name-input" placeholder="اكتب اسمك" maxlength="15">
+                <button id="start-btn">ابدأ اللعب</button>
+            </div>
+        </div>
+
+        <!-- شاشة المتجر -->
+        <div id="shop-screen" class="modal-screen">
+            <div class="modal-content">
+                <button id="close-shop-btn" class="game-button close-shop-btn">X</button>
+                <h2>المتجر</h2>
+                <p>استخدم عملاتك لتحسين ثعبانك!</p>
+                
+                <div id="shop-items"></div>
+            </div>
+        </div>
+
+        <!-- شاشة النهاية -->
+        <div id="game-over-screen" class="modal-screen">
+            <div class="modal-content">
+                <h2>انتهت اللعبة!</h2>
+                <p>النقاط النهائية: <span id="final-score">0</span></p>
+                <p>الطول النهائي: <span id="final-length">1</span></p>
+                <p>العملات المكتسبة: <span id="final-coins">0</span></p>
+                <button id="restart-btn">إعادة اللعب</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
+    <script>
+        // --- إعدادات Firebase ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyCSZh5rKmpGeF8jEg1oJMME4rN9ftTr3VY",
+            authDomain: "chatsam333-b049e.firebaseapp.com",
+            databaseURL: "https://chatsam333-b049e-default-rtdb.firebaseio.com",
+            projectId: "chatsam333-b049e",
+            storageBucket: "chatsam333-b049e.firebasestorage.app",
+            messagingSenderId: "109894176505",
+            appId: "1:109894176505:web:996c6082fd7b6cac615c28"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // --- إعدادات اللعبة ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const minimapCanvas = document.getElementById('minimap-canvas');
+        const minimapCtx = minimapCanvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // --- عناصر DOM ---
+        const startScreen = document.getElementById('start-screen');
+        const shopScreen = document.getElementById('shop-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const scoreElement = document.getElementById('score');
+        const lengthElement = document.getElementById('length');
+        const coinsElement = document.getElementById('coins');
+        const finalScoreElement = document.getElementById('final-score');
+        const finalLengthElement = document.getElementById('final-length');
+        const finalCoinsElement = document.getElementById('final-coins');
+        const shopButton = document.getElementById('shop-button');
+        const closeShopButton = document.getElementById('close-shop-btn');
+        const shopItemsContainer = document.getElementById('shop-items');
+        const startButton = document.getElementById('start-btn');
+        const restartButton = document.getElementById('restart-btn');
+        const playerNameInput = document.getElementById('player-name-input');
+
+        // --- متغيرات اللعبة ---
+        let gameRunning = false;
+        let myPlayerId = null;
+        let myPlayerRef = null;
+        let playersRef = null;
+        let fruitsRef = null;
+        let players = {}; 
+        let fruits = {};  
+        let score = 0;
+        let coins = parseInt(localStorage.getItem('snakeCoins')) || 0;
+        let playerName = "لاعب";
+        let currentSnakeSkin = localStorage.getItem('snakeSkin') || 'default';
+
+        // --- نظام التطوير ---
+        let playerData = JSON.parse(localStorage.getItem('snakePlayerData')) || {
+            speedLevel: 0,
+            ownedSkins: []
+        };
+        const speedUpgradeCost = (level) => 50 * (level + 1);
+        const speedIncrease = 0.5;
+        const baseSpeed = 2;
+
+        // --- الكاميرا والعالم ---
+        const camera = { x: 0, y: 0 };
+        const world = { width: 5000, height: 5000 };
+        const minimapScale = minimapCanvas.width / world.width;
+
+        // --- الثعبان ---
+        let snake = {
+            parts: [], 
+            x: world.width / 2, 
+            y: world.height / 2, 
+            angle: 0,
+            speed: baseSpeed + (playerData.speedLevel * speedIncrease),
+            size: 10, 
+            targetAngle: 0
+        };
+
+        // --- الفواكه ---
+        const MAX_FRUITS = 250;
+        const SNAKE_PARTS_DISTANCE = 5;
+
+        // --- تصميمات الثعابين ---
+        const snakeSkins = {
+            default: { name: 'الافتراضي', draw: drawDefaultSnake },
+            rainbow: { name: 'قوس قزح', price: 200, draw: drawRainbowSnake },
+            fire: { name: 'لهب النار', price: 200, draw: drawFireSnake },
+            ice: { name: 'الجليد المتجمد', price: 200, draw: drawIceSnake }
+        };
+
+        // --- دوال الرسم للثعابين ---
+        function drawDefaultSnake(ctx, part, index, snake) {
+            const gradient = ctx.createRadialGradient(part.x, part.y, 0, part.x, part.y, snake.size);
+            const hue = 120 - (index / snake.parts.length) * 60;
+            gradient.addColorStop(0, `hsl(${hue}, 80%, 60%)`);
+            gradient.addColorStop(1, `hsl(${hue}, 80%, 40%)`);
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(part.x, part.y, snake.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        function drawRainbowSnake(ctx, part, index, snake) {
+            const hue = (index * 10 + Date.now() / 20) % 360;
+            ctx.fillStyle = `hsl(${hue}, 100%, 50%)`;
+            ctx.beginPath();
+            ctx.arc(part.x, part.y, snake.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        function drawFireSnake(ctx, part, index, snake) {
+            const gradient = ctx.createRadialGradient(part.x, part.y, 0, part.x, part.y, snake.size);
+            gradient.addColorStop(0, '#ffeb3b');
+            gradient.addColorStop(0.5, '#ff9800');
+            gradient.addColorStop(1, '#f44336');
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(part.x, part.y, snake.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        function drawIceSnake(ctx, part, index, snake) {
+            const gradient = ctx.createRadialGradient(part.x, part.y, 0, part.x, part.y, snake.size);
+            gradient.addColorStop(0, '#e0f7fa');
+            gradient.addColorStop(0.5, '#4dd0e1');
+            gradient.addColorStop(1, '#0288d1');
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(part.x, part.y, snake.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // --- دوال الفواكه الواقعية ---
+        function drawApple(ctx, x, y, size) { ctx.fillStyle = '#ff4136'; ctx.beginPath(); ctx.arc(x, y, size, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#2ecc40'; ctx.fillRect(x - 1, y - size - 2, 2, 4); }
+        function drawOrange(ctx, x, y, size) { ctx.fillStyle = '#ff851b'; ctx.beginPath(); ctx.arc(x, y, size, 0, Math.PI * 2); ctx.fill(); }
+        function drawGrapes(ctx, x, y, size) { ctx.fillStyle = '#9b59b6'; for(let i = 0; i < 3; i++) for(let j = 0; j < 2; j++) { ctx.beginPath(); ctx.arc(x + j*size*0.8 - size*0.4, y + i*size*0.8 - size, size*0.6, 0, Math.PI * 2); ctx.fill(); } }
+        function drawStrawberry(ctx, x, y, size) { ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.ellipse(x, y, size, size*1.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#27ae60'; ctx.fillRect(x-size/2, y-size*1.2, size, size/3); }
+
+        const fruitTypes = [{ draw: drawApple, scoreMultiplier: 1, coinMultiplier: 1 }, { draw: drawOrange, scoreMultiplier: 1.5, coinMultiplier: 1.5 }, { draw: drawGrapes, scoreMultiplier: 2, coinMultiplier: 2 }, { draw: drawStrawberry, scoreMultiplier: 2.5, coinMultiplier: 2.5 }];
+
+        // --- دوال اللعبة الأساسية ---
+        function initSnake() {
+            snake.parts = [];
+            for (let i = 0; i < 20; i++) snake.parts.push({ x: snake.x - i * SNAKE_PARTS_DISTANCE, y: snake.y });
+            snake.x = world.width / 2; snake.y = world.height / 2; snake.angle = 0;
+        }
+        
+        function generateFruits() {
+            const newFruits = {};
+            for (let i = 0; i < MAX_FRUITS; i++) {
+                const type = fruitTypes[Math.floor(Math.random() * fruitTypes.length)];
+                const id = `fruit_${Date.now()}_${i}`;
+                newFruits[id] = { x: Math.random() * world.width, y: Math.random() * world.height, size: Math.random() * 5 + 4, type: type.name };
+            }
+            fruitsRef.set(newFruits);
+        }
+
+        function addNewFruit() {
+            const type = fruitTypes[Math.floor(Math.random() * fruitTypes.length)];
+            const id = `fruit_${Date.now()}_${Math.random()}`;
+            fruitsRef.child(id).set({ 
+                x: Math.random() * world.width, 
+                y: Math.random() * world.height, 
+                size: Math.random() * 5 + 4, 
+                type: type.name 
+            });
+        }
+
+        function updateMySnake() {
+            if (!gameRunning || !myPlayerId) return;
+            const dx = mouse.x - canvas.width / 2; const dy = mouse.y - canvas.height / 2;
+            snake.targetAngle = Math.atan2(dy, dx);
+            let angleDiff = snake.targetAngle - snake.angle;
+            if (angleDiff > Math.PI) angleDiff -= 2 * Math.PI; if (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
+            snake.angle += angleDiff * 0.1;
+            snake.x += Math.cos(snake.angle) * snake.speed; snake.y += Math.sin(snake.angle) * snake.speed;
+            snake.x = Math.max(snake.size, Math.min(world.width - snake.size, snake.x));
+            snake.y = Math.max(snake.size, Math.min(world.height - snake.size, snake.y));
+            let prevPart = { x: snake.x, y: snake.y };
+            snake.parts.forEach((part, index) => {
+                const dx = prevPart.x - part.x; const dy = prevPart.y - part.y; const distance = Math.sqrt(dx * dx + dy * dy);
+                if (distance > SNAKE_PARTS_DISTANCE) { const ratio = SNAKE_PARTS_DISTANCE / distance; part.x = prevPart.x - dx * ratio; part.y = prevPart.y - dy * ratio; }
+                prevPart = { x: part.x, y: part.y };
+            });
+            myPlayerRef.set({ name: playerName, x: snake.x, y: snake.y, angle: snake.angle, parts: snake.parts, score: score, length: snake.parts.length, skin: currentSnakeSkin });
+        }
+        
+        function checkFruitCollision() {
+            for (const id in fruits) {
+                const fruit = fruits[id];
+                const dx = snake.x - fruit.x; const dy = snake.y - fruit.y; const distance = Math.sqrt(dx * dx + dy * dy);
+                if (distance < snake.size + fruit.size) {
+                    const type = fruitTypes.find(t => t.name === fruit.type);
+                    score += Math.round(fruit.size * 2 * type.scoreMultiplier);
+                    coins += Math.round(fruit.size * type.coinMultiplier);
+                    updateUI();
+                    const tail = snake.parts[snake.parts.length - 1];
+                    const secondTail = snake.parts.length > 1 ? snake.parts[snake.parts.length - 2] : {x: snake.x, y: snake.y};
+                    const dx = tail.x - secondTail.x; const dy = tail.y - secondTail.y; const angle = Math.atan2(dy, dx);
+                    snake.parts.push({ x: tail.x + Math.cos(angle) * SNAKE_PARTS_DISTANCE, y: tail.y + Math.sin(angle) * SNAKE_PARTS_DISTANCE });
+                    fruitsRef.child(id).remove();
+                    // إضافة فاكهة جديدة بدلاً من التي تم أكلها
+                    addNewFruit();
+                }
+            }
+        }
+
+        function draw() {
+            ctx.fillStyle = '#1a1a1a'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.save(); ctx.translate(-camera.x, -camera.y);
+            ctx.strokeStyle = '#222'; ctx.lineWidth = 1;
+            for (let x = 0; x < world.width; x += 50) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, world.height); ctx.stroke(); }
+            for (let y = 0; y < world.height; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(world.width, y); ctx.stroke(); }
+            for (const id in fruits) { const fruit = fruits[id]; const type = fruitTypes.find(t => t.name === fruit.type); if (type) type.draw(ctx, fruit.x, fruit.y, fruit.size); }
+            for (const id in players) {
+                const player = players[id];
+                if (id === myPlayerId) continue;
+                if (!player || !player.parts) continue;
+                const skin = snakeSkins[player.skin] || snakeSkins.default;
+                player.parts.forEach((part, index) => skin.draw(ctx, part, index, player));
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'; ctx.beginPath(); ctx.arc(player.x, player.y, player.size * 1.2, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = 'white'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.fillText(player.name, player.x, player.y - player.size - 15);
+            }
+            const mySkin = snakeSkins[currentSnakeSkin];
+            snake.parts.forEach((part, index) => mySkin.draw(ctx, part, index, snake));
+            const headGradient = ctx.createRadialGradient(snake.x, snake.y, 0, snake.x, snake.y, snake.size * 1.2);
+            headGradient.addColorStop(0, '#4ade80'); headGradient.addColorStop(1, '#16a34a');
+            ctx.fillStyle = headGradient; ctx.beginPath(); ctx.arc(snake.x, snake.y, snake.size * 1.2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'white'; ctx.font = 'bold 16px Arial'; ctx.textAlign = 'center'; ctx.fillText(playerName, snake.x, snake.y - snake.size - 20);
+            ctx.restore();
+        }
+
+        function drawMinimap() {
+            minimapCtx.fillStyle = '#1a1a1a'; minimapCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+            minimapCtx.fillStyle = 'rgba(255, 165, 0, 0.8)';
+            for (const id in fruits) { const fruit = fruits[id]; minimapCtx.beginPath(); minimapCtx.arc(fruit.x * minimapScale, fruit.y * minimapScale, 2, 0, Math.PI * 2); minimapCtx.fill(); }
+            for (const id in players) {
+                const player = players[id];
+                if (!player) continue;
+                minimapCtx.fillStyle = id === myPlayerId ? 'rgba(0, 255, 0, 0.9)' : 'rgba(255, 0, 0, 0.9)';
+                minimapCtx.beginPath(); minimapCtx.arc(player.x * minimapScale, player.y * minimapScale, 3, 0, Math.PI * 2); minimapCtx.fill();
+            }
+        }
+
+        function updateCamera() { camera.x = snake.x - canvas.width / 2; camera.y = snake.y - canvas.height / 2; }
+        function updateUI() { scoreElement.textContent = score; lengthElement.textContent = snake.parts.length; coinsElement.textContent = coins; }
+        function gameLoop() { 
+            updateMySnake(); 
+            checkFruitCollision(); 
+            updateCamera(); 
+            draw(); 
+            drawMinimap(); 
+            if (gameRunning) requestAnimationFrame(gameLoop); 
+        }
+        
+        // --- إدارة المتجر والحفظ ---
+        function saveData() { localStorage.setItem('snakeCoins', coins); localStorage.setItem('snakePlayerData', JSON.stringify(playerData)); localStorage.setItem('snakeSkin', currentSnakeSkin); }
+        
+        function renderShop() {
+            shopItemsContainer.innerHTML = '';
+            const speedItem = document.createElement('div'); speedItem.className = 'shop-item';
+            const currentSpeedCost = speedUpgradeCost(playerData.speedLevel);
+            speedItem.innerHTML = `<div class="shop-item-info"><h3>ترقية السرعة (المستوى ${playerData.speedLevel + 1})</h3><p>زد سرعة ثعبانك!</p></div><div><span class="shop-item-price">${currentSpeedCost} عملة</span><button class="buy-button" ${coins < currentSpeedCost ? 'disabled' : ''}>اشترِ</button></div>`;
+            speedItem.querySelector('.buy-button').addEventListener('click', () => { if (coins >= currentSpeedCost) { coins -= currentSpeedCost; playerData.speedLevel++; snake.speed += speedIncrease; saveData(); updateUI(); renderShop(); } });
+            shopItemsContainer.appendChild(speedItem);
+            for (const key in snakeSkins) {
+                if (key === 'default') continue;
+                const skin = snakeSkins[key]; const isOwned = playerData.ownedSkins.includes(key);
+                const shopItem = document.createElement('div'); shopItem.className = 'shop-item';
+                shopItem.innerHTML = `<div class="shop-item-info"><h3>جلد: ${skin.name}</h3><p>${isOwned ? 'مملوك' : 'مظهر رائع للثعبان!'}</p></div><div>${isOwned ? `<button class="buy-button" ${currentSnakeSkin === key ? 'disabled' : ''}>${currentSnakeSkin === key ? 'مستخدم' : 'استخدام'}</button>` : `<span class="shop-item-price">${skin.price} عملة</span><button class="buy-button" ${coins < skin.price ? 'disabled' : ''}>اشترِ</button>`}</div>`;
+                const button = shopItem.querySelector('.buy-button');
+                button.addEventListener('click', () => {
+                    if (isOwned) { currentSnakeSkin = key; saveData(); renderShop(); } 
+                    else if (coins >= skin.price) { coins -= skin.price; playerData.ownedSkins.push(key); currentSnakeSkin = key; saveData(); updateUI(); renderShop(); }
+                });
+                shopItemsContainer.appendChild(shopItem);
+            }
+        }
+
+        // --- إدارة اللعبة ---
+        function startGame() {
+            playerName = playerNameInput.value.trim() || "لاعب";
+            score = 0;
+            startScreen.style.display = 'none';
+            
+            myPlayerId = database.ref('players').push().key;
+            myPlayerRef = database.ref('players/' + myPlayerId);
+            playersRef = database.ref('players');
+            fruitsRef = database.ref('fruits');
+            myPlayerRef.onDisconnect().remove();
+
+            // 1. تأكد من وجود فواكه، إذا لم يكن هناك، قم بإنشائها
+            fruitsRef.once('value', (snapshot) => {
+                if (!snapshot.exists() || Object.keys(snapshot.val()).length === 0) {
+                    generateFruits();
+                }
+            });
+
+            // 2. ابدأ الاستماع للتحديثات
+            playersRef.on('value', (snapshot) => { 
+                players = snapshot.val() || {}; 
+                // التأكد من استمرار اللعبة عند دخول لاعبين جدد
+                if (gameRunning) {
+                    // لا تفعل شيئاً، فقط استمر في اللعبة
+                }
+            });
+            
+            fruitsRef.on('value', (snapshot) => { 
+                fruits = snapshot.val() || {}; 
+                // التأكد من وجود فواكه كافية في الخريطة
+                if (gameRunning && Object.keys(fruits).length < MAX_FRUITS * 0.8) {
+                    // إضافة فواكه جديدة إذا انخفض عددها
+                    const fruitsToAdd = MAX_FRUITS - Object.keys(fruits).length;
+                    for (let i = 0; i < fruitsToAdd; i++) {
+                        setTimeout(() => addNewFruit(), i * 100);
+                    }
+                }
+            });
+
+            // 3. ابدأ اللعبة
+            gameRunning = true;
+            initSnake();
+            updateUI();
+            gameLoop();
+        }
+
+        function endGame() {
+            gameRunning = false;
+            finalScoreElement.textContent = score;
+            finalLengthElement.textContent = snake.parts.length;
+            finalCoinsElement.textContent = coins;
+            gameOverScreen.style.display = 'flex';
+            saveData();
+            if (myPlayerRef) myPlayerRef.remove();
+        }
+
+        // --- مستمعي الأحداث ---
+        const mouse = { x: canvas.width / 2, y: canvas.height / 2 };
+        canvas.addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+        startButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', () => { location.reload(); });
+        shopButton.addEventListener('click', () => { shopScreen.style.display = 'flex'; renderShop(); });
+        closeShopButton.addEventListener('click', () => { shopScreen.style.display = 'none'; });
+        window.addEventListener('resize', () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; updateCamera(); });
+
+        // --- بدء التشغيل ---
+        updateUI();
+    </script>
+</body>
+</html>
